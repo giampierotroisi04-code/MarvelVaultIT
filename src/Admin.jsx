@@ -1006,7 +1006,7 @@ function Broadcast({ say }) {
   return (
     <div className="box">
       <b>Messaggio a tutti gli utenti</b>
-      <p className="hint">Arriva nella chat del bot, con un pulsante che apre il nuovo bot. Prima mandalo a te con "Anteprima". Il messaggio parte dal bot collegato a questo sito: chi lo ha bloccato non lo riceve.</p>
+      <p className="hint">Arriva nella chat del bot, con un pulsante che apre il nuovo bot. Prima mandalo a te con "Anteprima". Il messaggio parte dal vecchio bot se sul server c\'è la variabile OLD_BOT_TOKEN (il token del vecchio bot), altrimenti dal bot collegato al sito. Chi ha bloccato il bot che lo invia non lo riceve.</p>
       <textarea className="in" rows={4} value={it} onChange={(e) => setIt(e.target.value)} placeholder="Messaggio (italiano)" />
       <textarea className="in" rows={3} value={en} onChange={(e) => setEn(e.target.value)} placeholder="Messaggio in inglese (facoltativo: lo ricevono gli utenti che usano il catalogo inglese)" />
       <button className="btn small" disabled={busy} onClick={preview}>Anteprima a me</button>
