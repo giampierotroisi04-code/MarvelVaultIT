@@ -64,8 +64,6 @@ export function StatsView({ media, user, categories = [], wrapOn, openWrap }) {
 }
 
 // ---------- Wrap (visibile solo quando lo pubblichi dall'admin) ----------
-const Meme = ({ t }) => (t ? <div className="w-meme"><b aria-hidden="true">“</b><span>{t}</span></div> : null);
-
 const Ring = ({ pct, color }) => (
   <svg className="w-ring" viewBox="0 0 120 120" aria-hidden="true">
     <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="10" />
@@ -76,32 +74,25 @@ const Ring = ({ pct, color }) => (
 
 export function WrapView({ media, user, me, categories = [], onClose }) {
   const s = computeStats(media, user, categories);
-  const m = s.memes;
-  const days = Math.floor(s.minutes / 1440);
   const tu = window.Telegram?.WebApp?.initDataUnsafe?.user || {};
   const who = tu.username ? "@" + tu.username : tu.first_name || me?.user?.name || "Utente";
   const [avatar, setAvatar] = useState("");
   useEffect(() => { api("avatar").then((r) => setAvatar(r.photo || "")).catch(() => {}); }, []);
-  const egN = Math.min(12, Math.floor(s.endgames));
 
   const slides = [
-    { k: "intro", a: "MCU WRAPPED", t: String(WRAP_YEAR), d: "Il tuo anno nell'universo Marvel. Pronto a schioccare le dita?", meme: m.intro,
+    { k: "intro", a: "MCU WRAPPED", t: String(WRAP_YEAR), d: "Il tuo anno nell'universo Marvel.",
       vis: <div className="w-me">{avatar ? <img src={avatar} alt="" /> : <span>{who.replace("@", "").charAt(0).toUpperCase()}</span>}<b>{who}</b></div> },
     { k: "hours", a: "Hai guardato per", t: fmtHours(s.minutes),
-      d: !s.minutes ? "Il prossimo anno si riparte!"
-        : s.endgames >= 1 ? `Come rivedere Avengers: Endgame ${fmt1(s.endgames)} volte di fila${days >= 1 ? ` · più di ${days} ${days === 1 ? "giorno intero" : "giorni interi"}` : ""}.`
-        : `Circa ${Math.max(1, Math.round(s.minutes / 130))} film di durata media.`,
-      meme: m.hours,
-      vis: egN > 0 ? <div className="w-eg">{Array.from({ length: egN }, (_, n) => <I.Film key={n} size={22} />)}{s.endgames >= 13 && <b>+</b>}</div> : null },
+      d: s.minutes ? `${s.views} ${s.views === 1 ? "visione" : "visioni"} in totale.` : "Nessuna ora guardata quest'anno." },
     s.top.length
-      ? { k: "top", a: "Il tuo progetto più rivisto", t: names(s.top), d: `Visto ${s.topTimes} volte. Un vero guilty pleasure.`, meme: m.rewatch, bg: poster(s.top[0].m), pic: poster(s.top[0].m) }
-      : { k: "top", a: "Il tuo progetto più rivisto", t: "Nessuno... per ora", d: "Nessun rewatch quest'anno: l'anno nuovo è il momento giusto.", meme: m.rewatch },
-    { k: "streak", a: "La tua streak", t: `${s.streak} ${s.streak === 1 ? "giorno" : "giorni"}`, d: `Il tuo record è di ${s.bestStreak} ${s.bestStreak === 1 ? "giorno" : "giorni"} consecutivi.`, meme: m.streak, ac: "#ff9a2b",
+      ? { k: "top", a: "Il tuo progetto più rivisto", t: names(s.top), d: `Visto ${s.topTimes} volte.`, bg: poster(s.top[0].m), pic: poster(s.top[0].m) }
+      : { k: "top", a: "Il tuo progetto più rivisto", t: "Nessuno", d: "Nessun rewatch quest'anno." },
+    { k: "streak", a: "La tua streak", t: `${s.streak} ${s.streak === 1 ? "giorno" : "giorni"}`, d: `Il tuo record è di ${s.bestStreak} ${s.bestStreak === 1 ? "giorno" : "giorni"} consecutivi.`, ac: "#ff9a2b",
       vis: <div className="w-heat" aria-label="Ultimi 14 giorni">{s.last14.map((x) => <i key={x.d} className={x.on ? "on" : ""} title={x.d} />)}</div> },
-    { k: "pct", a: "Hai completato", t: `${s.pct}%`, d: `${s.seen} progetti su ${s.total} del catalogo.`, meme: m.pct, ac: "#2fe07a", vis: <Ring pct={s.pct} color="#2fe07a" /> },
-    { k: "best", a: "Il tuo preferito", t: s.best.length ? names(s.best) : "Nessun voto", d: s.best.length ? stars(s.best[0].v) : "Vota i titoli per vederli qui.", meme: m.best, ac: "#ffd23a", bg: s.best.length ? poster(s.best[0].m) : "", pic: s.best.length ? poster(s.best[0].m) : "" },
-    ...(s.worst.length ? [{ k: "worst", a: "Il tuo flop", t: names(s.worst), d: stars(s.worst[0].v), meme: m.worst, bg: poster(s.worst[0].m), pic: poster(s.worst[0].m) }] : []),
-    { k: "avg", a: "La media dei tuoi voti", t: s.ratedCount ? `${s.avg} / 5` : "—", d: s.ratedCount ? `Su ${s.ratedCount} ${s.ratedCount === 1 ? "voto" : "voti"}.` : "Nessun voto quest'anno.", meme: m.avg, ac: "#ffd23a",
+    { k: "pct", a: "Hai completato", t: `${s.pct}%`, d: `${s.seen} progetti su ${s.total} del catalogo.`, ac: "#2fe07a", vis: <Ring pct={s.pct} color="#2fe07a" /> },
+    { k: "best", a: "Il tuo preferito", t: s.best.length ? names(s.best) : "Nessun voto", d: s.best.length ? stars(s.best[0].v) : "Vota i titoli per vederli qui.", ac: "#ffd23a", bg: s.best.length ? poster(s.best[0].m) : "", pic: s.best.length ? poster(s.best[0].m) : "" },
+    ...(s.worst.length ? [{ k: "worst", a: "Il voto più basso", t: names(s.worst), d: stars(s.worst[0].v), bg: poster(s.worst[0].m), pic: poster(s.worst[0].m) }] : []),
+    { k: "avg", a: "La media dei tuoi voti", t: s.ratedCount ? `${s.avg} / 5` : "—", d: s.ratedCount ? `Su ${s.ratedCount} ${s.ratedCount === 1 ? "voto" : "voti"}.` : "Nessun voto quest'anno.", ac: "#ffd23a",
       vis: s.ratedCount ? <div className="w-stars">{[1, 2, 3, 4, 5].map((n) => <span key={n} className={n <= Math.round(s.avg) ? "on" : ""}>★</span>)}</div> : null },
     { k: "end", a: "Il tuo MCU Wrapped è pronto", t: "", d: "" },
   ];
@@ -126,7 +117,7 @@ export function WrapView({ media, user, me, categories = [], onClose }) {
   }, [last, avatar]);
   useEffect(() => () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current); }, []);
 
-  const text = getLang() === "en" ? `My MCU Wrapped ${WRAP_YEAR}: ${fmtHours(s.minutes)} watched, ${s.seen} titles seen. ${tr(m.card)}` : `Il mio MCU Wrapped ${WRAP_YEAR}: ${fmtHours(s.minutes)} guardate, ${s.seen} progetti visti. ${m.card}`;
+  const text = getLang() === "en" ? `My MCU Wrapped ${WRAP_YEAR}: ${fmtHours(s.minutes)} watched, ${s.seen} titles seen.` : `Il mio MCU Wrapped ${WRAP_YEAR}: ${fmtHours(s.minutes)} guardate, ${s.seen} progetti visti.`;
   const shareText = () => {
     const url = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${me?.botUsername || ""}`)}&text=${encodeURIComponent(text)}`;
     window.Telegram?.WebApp?.openTelegramLink ? window.Telegram.WebApp.openTelegramLink(url) : window.open(url, "_blank");
@@ -170,7 +161,6 @@ export function WrapView({ media, user, me, categories = [], onClose }) {
         {sl.t && <h1>{sl.t}</h1>}
         {sl.d && <p>{sl.d}</p>}
         {sl.vis}
-        <Meme t={sl.meme} />
         {last && (
           <>
             <div className="wrap-pic">{pic ? <img src={pic.url} alt="Il tuo MCU Wrapped" /> : <span className="wrap-wait">Sto creando la tua foto…</span>}</div>

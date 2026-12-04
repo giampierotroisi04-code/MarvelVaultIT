@@ -304,6 +304,13 @@ const D = new Map(Object.entries({
 "Sì": "Yes",
 "No": "No",
 "Operazione non riuscita": "Something went wrong",
+"Il tuo anno nell'universo Marvel.": "Your year in the Marvel universe.",
+"Nessuna ora guardata quest'anno.": "No hours watched this year.",
+"Nessun rewatch quest'anno.": "No rewatches this year.",
+"Nessuno": "None",
+"Il voto più basso": "Your lowest rated",
+"Trailer": "Trailer",
+"Apri su YouTube": "Open on YouTube",
 }));
 
 const MON = { gen: "Jan", feb: "Feb", mar: "Mar", apr: "Apr", mag: "May", giu: "Jun", lug: "Jul", ago: "Aug", set: "Sep", ott: "Oct", nov: "Nov", dic: "Dec" };
@@ -338,7 +345,8 @@ const P = [
   [/^(\d+) di (\d+)$/, "$1 of $2"],
   [/^(\d+) su (\d+) progetti$/, "$1 of $2 titles"],
   [/^Record: (\d+)$/, "Record: $1"],
-  [/^Visto (\d+) volte\. Un vero guilty pleasure\.$/, "Watched $1 times. A true guilty pleasure."],
+  [/^Visto (\d+) volte\.$/, "Watched $1 times."],
+  [/^(\d+) (visione|visioni) in totale\.$/, (m, n) => `${n} ${pl(n, "view", "views")} in total.`],
   [/^Il tuo record è di (\d+) (giorno|giorni) consecutivi\.$/, (m, n) => `Your record is ${n} consecutive ${pl(n, "day", "days")}.`],
   [/^(\d+) progetti su (\d+) del catalogo\.$/, "$1 titles out of $2 in the catalog."],
   [/^Su (\d+) (voto|voti)\.$/, (m, n) => `Based on ${n} ${pl(n, "rating", "ratings")}.`],

@@ -576,3 +576,13 @@ h2.sub{font-size:21px;border-left:4px solid var(--red);padding-left:8px;margin:2
 .dm-tva .dm-sheet>b{color:#ffe7c7}
 .dm-tva .dm-btn{color:#1a0d02}
 .dm-tva .dm-seas button.on{box-shadow:0 0 14px rgba(255,157,46,.2)}
+
+/* ===== Trailer ===== */
+.trm{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:12px}
+.trm-box{width:min(100%,900px);display:flex;flex-direction:column;gap:12px}
+.trm-top{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#fff}
+.trm-top b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cx2{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;flex:none}
+.trm-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.trm-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+

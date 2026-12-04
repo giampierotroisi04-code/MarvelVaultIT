@@ -321,7 +321,25 @@ function Stars({ value = 0, onRate }) {
   );
 }
 
-function Detail({ m, user, me, watch, toggle, say, rate, unlock, setSeen, initSeason }) {
+// Trailer incorporato (YouTube). Il video non passa dal nostro server; in alternativa si apre su YouTube.
+function TrailerModal({ k, title, onClose }) {
+  const yt = `https://www.youtube.com/watch?v=${k}`;
+  const openYt = () => { const t = window.Telegram?.WebApp; t?.openLink ? t.openLink(yt) : window.open(yt, "_blank"); };
+  return createPortal(
+    <div className="trm" onClick={onClose}>
+      <div className="trm-box" onClick={(e) => e.stopPropagation()}>
+        <div className="trm-top"><b>{title}</b><button className="cx2" aria-label="Chiudi" onClick={onClose}><I.X size={20} /></button></div>
+        <div className="trm-frame">
+          <iframe src={`https://www.youtube-nocookie.com/embed/${k}?autoplay=1&rel=0&playsinline=1`} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+        </div>
+        <button className="btn" onClick={openYt}>Apri su YouTube</button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+function Detail({ m, user, me, watch, toggle, say, rate, unlock, setSeen, initSeason, trailerOn }) {
   const seasons = [...(m.seasons || [])].sort(byNum);
   const seen = (id) => user.watched.includes(id);
   const soon = isSoon(m);
@@ -338,6 +356,7 @@ function Detail({ m, user, me, watch, toggle, say, rate, unlock, setSeen, initSe
   const openSeason = (id) => { setSid(id); try { localStorage.setItem(savedKey, id); } catch {} };
   const [rep, setRep] = useState(false);
   const [pl, setPl] = useState(false); // player integrato (beta)
+  const [tr, setTr] = useState(false); // trailer
   const season = seasons.find((s) => s.id === sid);
   const seasonEps = season ? season.episodes.filter((e) => e.hasVideo) : [];
   const seasonDone = seasonEps.length > 0 && seasonEps.every((e) => seen(e.id));
@@ -354,6 +373,7 @@ function Detail({ m, user, me, watch, toggle, say, rate, unlock, setSeen, initSe
   const info = soon ? soonInfo(m) : null;
   return (
     <div>
+      {tr && trailerOn && m.trailer && <TrailerModal k={m.trailer} title={m.title} onClose={() => setTr(false)} />}
       {pl && m.player?.url && <Player m={m} url={m.player.url} onClose={() => setPl(false)} />}
       <div className="dhero" style={bg ? { backgroundImage: `url(${bg})` } : {}}><div className="hshade" /></div>
       <div className="page dbody">
@@ -384,6 +404,7 @@ function Detail({ m, user, me, watch, toggle, say, rate, unlock, setSeen, initSe
               <I.Play size={18} /> {next ? (seenN > 0 ? `Continua S${next.sn} · E${next.number}` : "Inizia a guardare") : "Rivedi dall'inizio"}
             </button>
           )}
+          {trailerOn && m.trailer && <button className="btn" onClick={() => setTr(true)}><I.Play size={18} /> Trailer</button>}
           {!soon && <button className="btn round" aria-label="Lista" onClick={() => toggle("watchlist", m.id)}><I.Bookmark size={20} fill={inList ? "currentColor" : "none"} /></button>}
           <button className="btn round" aria-label="Condividi" onClick={share}><I.Share size={20} /></button>
         </div>
@@ -1289,7 +1310,7 @@ export default function App() {
           </div>
         </div>
       );
-    } else if (view.n === "media" && find(view.id)) body = <Detail key={view.id + (view.season || "")} m={find(view.id)} user={user} me={me} watch={watch} toggle={toggle} say={say} rate={rate} unlock={unlock} setSeen={setSeen} initSeason={view.season} />;
+    } else if (view.n === "media" && find(view.id)) body = <Detail key={view.id + (view.season || "")} m={find(view.id)} user={user} me={me} watch={watch} toggle={toggle} say={say} rate={rate} unlock={unlock} setSeen={setSeen} trailerOn={!!features.novita} initSeason={view.season} />;
     else if (view.n === "coll") body = <div className="page"><h1 className="ptitle">{view.title}</h1><Grid items={media.filter((m) => view.ids.includes(m.id)).sort(byRelease("asc"))} go={go} user={user} /></div>;
     else if (view.n === "cat") {
       const c = categories.find((x) => x.id === view.id);

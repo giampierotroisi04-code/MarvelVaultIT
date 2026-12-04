@@ -1,6 +1,6 @@
 // Crea la "foto" del Wrapped (1920x1080) con un canvas, tutta sul telefono.
 // Sinistra: il profilo dell'utente. Destra: le statistiche. Grafica identica al sito (nero, riquadri scuri, tricolore, Bebas Neue).
-import { fmtHours, fmt1 } from "./stats.js";
+import { fmtHours } from "./stats.js";
 import { tr } from "../i18n.js";
 import { getLang } from "../api.js";
 
@@ -145,7 +145,7 @@ export async function makeWrapImage(o) {
     panel(c, 720, 180, 1140, 790);
     T(c, tr("ORE VISTE"), 770, 248, { font: `700 22px ${INTER}`, color: MUTED, ls: 6 });
     TF(c, fmtHours(s.minutes), 770, 440, 600, 230, 400, BEBAS, "#fff");
-    const sub = s.endgames >= 0.1 ? `= ${fmt1(s.endgames)} ${tr("maratone di Avengers: Endgame")}` : `${s.views} ${s.views === 1 ? tr("visione") : tr("visioni")} ${tr("in totale")}`;
+    const sub = `${s.views} ${s.views === 1 ? tr("visione") : tr("visioni")} ${tr("in totale")}`;
     TF(c, sub, 770, 495, 600, 30, 600, INTER, "#d4d4dc");
 
     // film e serie visti (a destra delle ore)
@@ -154,7 +154,7 @@ export async function makeWrapImage(o) {
       T(c, l.toUpperCase(), 1420, y + 34, { font: `700 18px ${INTER}`, color: MUTED, ls: 3 });
     });
 
-    // sei riquadri
+    // sei riquadri (occupano tutto lo spazio sotto le ore)
     const tiles = [
       [String(s.seen), "progetti visti"],
       [`${s.bestStreak} ${s.bestStreak === 1 ? "giorno" : "giorni"}`, "streak record"],
@@ -164,20 +164,13 @@ export async function makeWrapImage(o) {
       [String(s.activeDays), "giorni attivi"],
     ];
     tiles.forEach(([v, l], i) => {
-      const x = 770 + (i % 3) * 355, y = 545 + Math.floor(i / 3) * 160;
-      rr(c, x, y, 330, 138, 22);
+      const x = 770 + (i % 3) * 355, y = 560 + Math.floor(i / 3) * 200;
+      rr(c, x, y, 330, 180, 22);
       c.fillStyle = S2; c.fill();
       c.lineWidth = 2; c.strokeStyle = BD; c.stroke();
-      TF(c, v, x + 26, y + 82, 280, 80, 400, BEBAS, "#fff");
-      T(c, l.toUpperCase(), x + 26, y + 118, { font: `700 17px ${INTER}`, color: MUTED, ls: 3 });
+      TF(c, v, x + 26, y + 105, 280, 100, 400, BEBAS, "#fff");
+      T(c, l.toUpperCase(), x + 26, y + 148, { font: `700 17px ${INTER}`, color: MUTED, ls: 3 });
     });
-
-    // frase meme
-    rr(c, 770, 872, 1040, 70, 18);
-    c.fillStyle = "rgba(227,22,28,.12)"; c.fill();
-    c.lineWidth = 2; c.strokeStyle = "rgba(227,22,28,.55)"; c.stroke();
-    c.fillStyle = RED; c.fillRect(770, 886, 6, 42);
-    TF(c, s.memes.card, 800, 917, 990, 30, 600, INTER, "#fff");
 
     T(c, `t.me/${o.bot || ""}`, W / 2, 1040, { font: `600 22px ${INTER}`, color: MUTED, align: "center", ls: 2 });
     return canvas;

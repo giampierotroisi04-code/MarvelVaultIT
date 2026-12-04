@@ -129,7 +129,7 @@ function keyboard(m, ep) {
 }
 
 // Didascalia: NOME (+ titolo episodio se serie), riga vuota, firma del canale
-const TAIL = "\n\n\u{1F9B8}\u{1F3FB}\u200D\u2642\uFE0F @Marvel_Italia\n#\uFE0F\u20E3 #MarvelStudios #Marvel";
+const TAIL = "\n\n\u{1F9B8}\u{1F3FB}\u200D\u2642\uFE0F @MarvelStreamingBot\n#\uFE0F\u20E3 #MarvelStudios #Marvel";
 function captionFor(m, ep) {
   let head = m.title || "";
   if (ep) {
@@ -794,7 +794,7 @@ const handler = async (req) => {
     const fd = new FormData();
     fd.append("chat_id", String(user.id));
     fd.append("photo", new Blob([Buffer.from(m[2], "base64")], { type: "image/" + m[1] }), "mcu-wrapped." + (m[1] === "png" ? "png" : "jpg"));
-    fd.append("caption", L("Il tuo MCU Wrapped 🔥 Salvalo o inoltralo a chi vuoi!", "Your MCU Wrapped 🔥 Save it or forward it to anyone you like!"));
+    fd.append("caption", L("Il tuo MCU Wrapped. Salvalo o inoltralo a chi vuoi.", "Your MCU Wrapped. Save it or forward it to anyone you like."));
     const r = await fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/sendPhoto`, { method: "POST", body: fd }).then((x) => x.json()).catch(() => ({ ok: false }));
     if (!r.ok) return json({ error: r.error_code === 403 ? "start_required" : "send_failed" }, 400);
     return json({ ok: true });
@@ -1029,6 +1029,7 @@ const handler = async (req) => {
         player: body.type === "movie" && /^https:\/\//.test(body.player?.url || "")
           ? { url: body.player.url.trim(), mode: ["off", "admin", "all"].includes(body.player.mode) ? body.player.mode : "off" }
           : undefined,
+        trailer: /^[A-Za-z0-9_-]{11}$/.test(body.trailer || "") ? body.trailer : undefined, // chiave del video YouTube
       };
       if (m.featured) db.media.forEach((x) => { if (x.id !== m.id) x.featured = false; }); // un solo "in evidenza"
       i >= 0 ? (db.media[i] = m) : db.media.push(m);
@@ -1334,6 +1335,61 @@ const handler = async (req) => {
       }
       if (updated.length || linked.length) await saveDb(db);
       return json({ ok: true, updated, linked, failed, unsure, remaining: Math.max(0, todo.length - batch.length) });
+    }
+
+    // Messaggio a tutti gli utenti (con pulsante verso il bot). Si invia a blocchi: l'app richiama finché "done" è true.
+    // test: lo manda solo a chi lo sta inviando · countOnly: restituisce solo il numero di destinatari.
+    if (b === "broadcast" && req.method === "POST") {
+      const { text = "", textEn = "", test = false, countOnly = false, offset = 0 } = await req.json().catch(() => ({}));
+      const clean = (t) => String(t || "").trim().slice(0, 4000);
+      const it = clean(text), en = clean(textEn);
+      const ids = Object.keys((await getStats()).users || {}).sort();
+      if (countOnly) return json({ total: ids.length });
+      if (!it) return json({ error: "Scrivi il messaggio" }, 400);
+      const bot = String(process.env.BOT_USERNAME || BOT_USERNAME).trim().replace(/^@/, "");
+      const kb = (lang) => ({ inline_keyboard: [[{ text: lang === "en" ? "Open the new bot" : "Apri il nuovo bot", url: `https://t.me/${bot}` }]] });
+      const sendTo = async (id) => {
+        const lang = en ? await userLang(id).catch(() => "it") : "it";
+        const r = await tg("sendMessage", { chat_id: id, text: lang === "en" ? en : it, reply_markup: kb(lang), disable_web_page_preview: true }).catch(() => null);
+        return r?.ok ? "ok" : r?.error_code === 429 ? "rate:" + (r.parameters?.retry_after || 5) : r?.error_code === 403 ? "blocked" : "failed";
+      };
+      if (test) { const r = await sendTo(String(user.id)); return json({ ok: r === "ok", result: r }); }
+      const start = Math.max(0, Number(offset) || 0), batch = ids.slice(start, start + 20);
+      let sent = 0, blocked = 0, failed = 0, retry = 0;
+      for (let i = 0; i < batch.length && !retry; i += 10) {
+        const res = await Promise.all(batch.slice(i, i + 10).map(sendTo));
+        res.forEach((r) => { if (r === "ok") sent++; else if (r === "blocked") blocked++; else if (r.startsWith("rate:")) retry = Math.max(retry, Number(r.slice(5)) || 5); else failed++; });
+        if (retry) { // Telegram chiede di rallentare: si rifà questo blocco dopo l'attesa
+          return json({ ok: true, done: false, next: start, sent: 0, blocked: 0, failed: 0, total: ids.length, retry });
+        }
+      }
+      const next = start + batch.length;
+      return json({ ok: true, done: next >= ids.length, next, sent, blocked, failed, total: ids.length });
+    }
+
+    // Trailer da TMDB: salva solo la chiave del video YouTube (nessun file). Prende prima la lingua del catalogo, poi l'inglese.
+    if (b === "tmdb-trailers" && req.method === "POST") {
+      const key = process.env.TMDB_API_KEY;
+      if (!key) return json({ error: "TMDB non configurato" }, 400);
+      const { force = false } = await req.json().catch(() => ({}));
+      const db = await getDb();
+      const todo = db.media.filter((m) => m.tmdbId && !m.trailer && (force || !m.trailerNone));
+      const noLink = db.media.filter((m) => !m.tmdbId && !m.trailer).map((m) => m.title);
+      const batch = todo.slice(0, 60); // se sono tanti, rilancia: continua dai rimanenti
+      const rank = (v) => (v.type === "Trailer" ? 0 : v.type === "Teaser" ? 2 : 9) + (v.official ? 0 : 1);
+      const pick = (list) => (list || []).filter((v) => v.site === "YouTube" && /^[A-Za-z0-9_-]{11}$/.test(v.key || "") && (v.type === "Trailer" || v.type === "Teaser"))
+        .sort((a, b) => rank(a) - rank(b) || String(b.published_at || "").localeCompare(String(a.published_at || "")))[0];
+      const vids = (m, lang) => fetch(`https://api.themoviedb.org/3/${m.type === "series" ? "tv" : "movie"}/${encodeURIComponent(m.tmdbId)}/videos?api_key=${key}&language=${lang}`).then((x) => x.json()).then((d) => d.results).catch(() => null);
+      const found = [], missing = [];
+      for (let i = 0; i < batch.length; i += 8) {
+        await Promise.all(batch.slice(i, i + 8).map(async (m) => {
+          const v = pick(await vids(m, TM())) || (TM() !== "en-US" ? pick(await vids(m, "en-US")) : null);
+          if (v) { m.trailer = v.key; delete m.trailerNone; found.push(m.title); }
+          else { m.trailerNone = true; missing.push(m.title); }
+        }));
+      }
+      if (batch.length) await saveDb(db);
+      return json({ ok: true, found, missing, noLink, remaining: Math.max(0, todo.length - batch.length) });
     }
 
     // forza la ricerca degli anniversari di oggi (ignora il "già inviato oggi") e manda il risultato agli admin

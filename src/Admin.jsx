@@ -177,6 +177,12 @@ function MediaForm({ init, cats, onDone, onCancel }) {
         ))}
       </div>
 
+      <h2>Trailer</h2>
+      <div className="box">
+        <input className="in" placeholder="Link YouTube del trailer (o lascia vuoto)" defaultValue={m.trailer ? "https://youtu.be/" + m.trailer : ""} onChange={(e) => set({ trailer: ytKey(e.target.value) || undefined, trailerNone: undefined })} />
+        <p className="hint">{m.trailer ? "Trailer collegato: gli utenti lo vedono nella scheda se la funzione \"Novità\" è attiva." : "Nessun trailer. Incolla un link YouTube, oppure usa \"Cerca trailer\" in Strumenti → Dati titoli."}</p>
+      </div>
+
       {m.type === "movie" ? (
         <>
           <h2>Video</h2>
@@ -904,6 +910,36 @@ function Backup({ say }) {
 }
 
 // ---------- Date di uscita da TMDB ----------
+// link YouTube (watch, youtu.be, embed, shorts) o chiave di 11 caratteri -> chiave
+const ytKey = (v) => { const t = String(v || "").trim(); return (t.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/) || (/^[A-Za-z0-9_-]{11}$/.test(t) ? [0, t] : []))[1] || ""; };
+
+function TrailerFetch({ say, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const run = async (force) => {
+    setBusy(true);
+    try { const r = await api("admin/tmdb-trailers", { body: { force } }); setRes(r); say(r.found.length ? `Trovati ${r.found.length} trailer` : "Nessun trailer nuovo"); onDone?.(); }
+    catch (e) { alert(e.data?.error || "Ricerca non riuscita"); }
+    setBusy(false);
+  };
+  return (
+    <div className="box">
+      <b>Trailer da TMDB</b>
+      <p className="hint">Cerca su TMDB il trailer ufficiale dei titoli collegati a TMDB che non ne hanno uno e salva il link YouTube (nella lingua del catalogo, altrimenti in inglese). Gli utenti lo vedono nella scheda solo se la funzione "Novità" è attiva. Puoi cambiarlo a mano dalla scheda del titolo.</p>
+      <button className="btn small" disabled={busy} onClick={() => run(false)}>{busy ? "Cerco…" : "Cerca trailer"}</button>
+      <button className="btn small" style={{ marginLeft: 8 }} disabled={busy} onClick={() => run(true)}>Riprova anche quelli senza</button>
+      {res && (
+        <>
+          <p className="hint">Trailer trovati: {res.found.length}{res.missing.length ? ` · non trovati: ${res.missing.length}` : ""}{res.noLink.length ? ` · senza collegamento TMDB: ${res.noLink.length}` : ""}</p>
+          {res.remaining > 0 && <p className="hint">Ne restano {res.remaining}: premi di nuovo per continuare.</p>}
+          {res.missing.length > 0 && <p className="hint">Senza trailer su TMDB: {res.missing.join(", ")}</p>}
+          {res.noLink.length > 0 && <p className="hint">Da collegare a TMDB con il bottone TMDB: {res.noLink.join(", ")}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
 function TmdbDates({ say, onDone }) {
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
@@ -926,6 +962,56 @@ function TmdbDates({ say, onDone }) {
           {res.unsure.length > 0 && <p className="hint">Da collegare a mano con il bottone TMDB: {res.unsure.join(", ")}</p>}
         </>
       )}
+    </div>
+  );
+}
+
+// ---------- Messaggio a tutti gli utenti ----------
+const BC_IT = "Ciao! Il bot ha cambiato indirizzo: da ora trovi tutto su @MarvelStreamingBot. Tocca il pulsante qui sotto, premi START e continua a guardare da lì.";
+const BC_EN = "Hi! The bot has a new address: you can now find everything at @MarvelStreamingBot. Tap the button below, press START and keep watching from there.";
+function Broadcast({ say }) {
+  const [it, setIt] = useState(BC_IT);
+  const [en, setEn] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [prog, setProg] = useState(null);
+  const call = (extra) => api("admin/broadcast", { body: { text: it, textEn: en, ...extra } });
+  const preview = async () => {
+    if (!it.trim()) return alert("Scrivi il messaggio");
+    setBusy(true);
+    try { const r = await call({ test: true }); say(r.ok ? "Anteprima inviata a te nella chat col bot" : "Non è arrivata: premi START sul bot e riprova"); }
+    catch (e) { alert(e.data?.error || "Invio non riuscito"); }
+    setBusy(false);
+  };
+  const sendAll = async () => {
+    if (!it.trim()) return alert("Scrivi il messaggio");
+    let total = 0;
+    try { total = (await call({ countOnly: true })).total; } catch { return alert("Non riesco a contare i destinatari"); }
+    if (!total) return alert("Non ci sono utenti a cui scrivere");
+    if (!window.confirm(`Inviare questo messaggio a ${total} utenti? Non si può annullare.`)) return;
+    setBusy(true);
+    let offset = 0, sent = 0, blocked = 0, failed = 0;
+    setProg({ done: 0, total, sent, blocked, failed });
+    try {
+      for (;;) {
+        const r = await call({ offset });
+        if (r.retry) { await new Promise((ok) => setTimeout(ok, (r.retry + 1) * 1000)); continue; }
+        offset = r.next; sent += r.sent; blocked += r.blocked; failed += r.failed;
+        setProg({ done: Math.min(offset, total), total, sent, blocked, failed });
+        if (r.done) break;
+      }
+      say(`Messaggio inviato a ${sent} utenti`);
+    } catch (e) { alert((e.data?.error || "Invio interrotto") + `: già inviati ${sent}`); }
+    setBusy(false);
+  };
+  return (
+    <div className="box">
+      <b>Messaggio a tutti gli utenti</b>
+      <p className="hint">Arriva nella chat del bot, con un pulsante che apre il nuovo bot. Prima mandalo a te con "Anteprima". Il messaggio parte dal bot collegato a questo sito: chi lo ha bloccato non lo riceve.</p>
+      <textarea className="in" rows={4} value={it} onChange={(e) => setIt(e.target.value)} placeholder="Messaggio (italiano)" />
+      <textarea className="in" rows={3} value={en} onChange={(e) => setEn(e.target.value)} placeholder="Messaggio in inglese (facoltativo: lo ricevono gli utenti che usano il catalogo inglese)" />
+      <button className="btn small" disabled={busy} onClick={preview}>Anteprima a me</button>
+      <button className="btn red small" style={{ marginLeft: 8 }} disabled={busy} onClick={sendAll}>{busy ? "Invio…" : "Invia a tutti"}</button>
+      {prog && <p className="hint">Inviati {prog.sent} su {prog.total}{prog.blocked ? ` · hanno bloccato il bot: ${prog.blocked}` : ""}{prog.failed ? ` · non riusciti: ${prog.failed}` : ""}{prog.done >= prog.total ? " · finito" : ` · in corso (${prog.done}/${prog.total})`}</p>}
     </div>
   );
 }
@@ -1035,7 +1121,7 @@ const HINTS = {
   credits: "Spazio e operazioni del bucket R2 rispetto ai limiti gratuiti.",
   features: "Scegli chi può vedere le statistiche personali e MCU Wrapped.",
   titles: "Durate e date di uscita prese da TMDB.",
-  bot: "Backup del catalogo e controllo degli anniversari.",
+  bot: "Backup del catalogo, messaggio a tutti gli utenti e controllo degli anniversari.",
 };
 
 export default function Admin({ say, onChange }) {
@@ -1076,8 +1162,8 @@ export default function Admin({ say, onChange }) {
     if (tab === "stats") return <Stats />;
     if (tab === "credits") return <Credits say={say} />;
     if (tab === "features") return <><Vis k="lang" label="Versione inglese (scelta lingua per tutti)" def="off" features={db.features} say={say} onDone={reload} /><Missing /><Vis k="novita" label="Novità: X su Continua a guardare e Segna visto in Timeline" features={db.features} say={say} onDone={reload} /><Vis k="stats" label="Statistiche personali" features={db.features} say={say} onDone={reload} /><Vis k="wrap" label="MCU Wrapped (lancio manuale)" def="off" features={db.features} say={say} onDone={reload} /><Vis k="coffee" label="Card BuyMeACoffee" def="off" features={db.features} say={say} onDone={reload} /><Coffee coffee={db.coffee} say={say} onDone={reload} /></>;
-    if (tab === "titles") return <><Runtimes media={db.media} say={say} onDone={reload} /><TmdbDates say={say} onDone={reload} /></>;
-    if (tab === "bot") return <><Backup say={say} /><Anniv say={say} /></>;
+    if (tab === "titles") return <><Runtimes media={db.media} say={say} onDone={reload} /><TmdbDates say={say} onDone={reload} /><TrailerFetch say={say} onDone={reload} /></>;
+    if (tab === "bot") return <><Backup say={say} /><Broadcast say={say} /><Anniv say={say} /></>;
     if (tab === "timeline") return <><Vis k="timeline" features={db.features} say={say} onDone={reload} /><Timeline media={db.media} timeline={db.timeline} out={db.timelineOut} q={q} say={say} onDone={reload} /></>;
     if (tab === "doom") return <><Vis k="doom" features={db.features} say={say} onDone={reload} /><DoomAdmin media={db.media} doom={db.doomsday} q={q} say={say} onDone={reload} /></>;
     if (tab === "autolink") return <AutoLink media={db.media} onDone={reload} />;
