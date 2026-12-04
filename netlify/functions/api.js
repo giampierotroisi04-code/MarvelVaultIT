@@ -8,7 +8,7 @@ import { runAnniversaries } from "../../src/lib/anniv.js";
 export const config = { path: "/api/*" };
 
 // Legge le variabili d'ambiente (Netlify.env o process.env) e toglie spazi/a capo invisibili
-for (const k of ["BOT_TOKEN", "WEBHOOK_SECRET", "ADMIN_IDS", "BOT_USERNAME", "SITE_URL", "REQUIRED_CHANNEL", "TMDB_API_KEY", "PROTECT_CONTENT", "MAX_SENDS_PER_MIN"]) {
+for (const k of ["BOT_TOKEN", "OLD_BOT_TOKEN", "WEBHOOK_SECRET", "ADMIN_IDS", "BOT_USERNAME", "SITE_URL", "REQUIRED_CHANNEL", "TMDB_API_KEY", "PROTECT_CONTENT", "MAX_SENDS_PER_MIN"]) {
   let v;
   try { v = globalThis.Netlify?.env?.get(k); } catch {}
   v = v ?? process.env[k];
@@ -109,8 +109,8 @@ function checkInitData(initData) {
 
 // ---------- Telegram ----------
 const wrapLast = new Map(); // anti-abuso invio foto Wrapped (in memoria, best effort)
-const tg = (method, body) =>
-  fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/${method}`, {
+const tg = (method, body, token = process.env.BOT_TOKEN) =>
+  fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -1348,9 +1348,11 @@ const handler = async (req) => {
       if (!it) return json({ error: "Scrivi il messaggio" }, 400);
       const bot = String(process.env.BOT_USERNAME || BOT_USERNAME).trim().replace(/^@/, "");
       const kb = (lang) => ({ inline_keyboard: [[{ text: lang === "en" ? "Open the new bot" : "Apri il nuovo bot", url: `https://t.me/${bot}` }]] });
+      // Se c'è OLD_BOT_TOKEN il messaggio parte dal VECCHIO bot (quello che gli utenti hanno già avviato), con il pulsante verso il nuovo.
+      const fromToken = process.env.OLD_BOT_TOKEN || process.env.BOT_TOKEN;
       const sendTo = async (id) => {
         const lang = en ? await userLang(id).catch(() => "it") : "it";
-        const r = await tg("sendMessage", { chat_id: id, text: lang === "en" ? en : it, reply_markup: kb(lang), disable_web_page_preview: true }).catch(() => null);
+        const r = await tg("sendMessage", { chat_id: id, text: lang === "en" ? en : it, reply_markup: kb(lang), disable_web_page_preview: true }, fromToken).catch(() => null);
         return r?.ok ? "ok" : r?.error_code === 429 ? "rate:" + (r.parameters?.retry_after || 5) : r?.error_code === 403 ? "blocked" : "failed";
       };
       if (test) { const r = await sendTo(String(user.id)); return json({ ok: r === "ok", result: r }); }
