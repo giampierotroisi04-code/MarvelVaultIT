@@ -1,13 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, imgUrl, art, setLang, getLang } from "./api.js";
-import { Logo, LangPick, BRAND } from "./Logos.jsx";
+import { Logo, LangPick, BRAND, logoUrl } from "./Logos.jsx";
 import { descIds, byRelease } from "./lib/util.js";
 import { I } from "./Icons.jsx";
 import Admin from "./Admin.jsx";
 import Player from "./Player.jsx";
 import { StatsView, WrapView } from "./Stats.jsx";
-import logo from "./logo.jpg";
 import coffeeImg from "./coffee.png";
 
 const tg = window.Telegram?.WebApp;
@@ -1243,7 +1242,7 @@ export default function App() {
   if (boot.error)
     body = (
       <div className="center">
-        <img className="biglogo" src={logo} alt="" />
+        <img className="biglogo" src={logoUrl("neutral")} alt="" />
         <p>{boot.error === "unauthorized" ? "Apri questa app da Telegram." : "Errore: " + boot.error}</p>
       </div>
     );
@@ -1253,7 +1252,7 @@ export default function App() {
     const link = `https://t.me/${ch.replace("@", "")}`;
     body = (
       <div className="center">
-        <img className="biglogo" src={logo} alt="" />
+        <img className="biglogo" src={logoUrl("neutral")} alt="" />
         <h1 className="ptitle">Iscriviti per continuare</h1>
         <p>Per usare Marvel Italia Streaming devi essere iscritto a {ch}.</p>
         <button className="btn primary" onClick={() => (tg?.openTelegramLink ? tg.openTelegramLink(link) : window.open(link))}>Iscriviti al canale</button>
@@ -1336,10 +1335,10 @@ export default function App() {
     else if (view.n === "admin" && me?.isAdmin) body = <Admin say={say} onChange={load} />;
   }
 
-  // Logo dello splash: parte subito (italiano come sempre, o l'inglese se l'utente l'aveva scelto l'ultima volta),
-  // poi si adatta a ciò che risponde il server. Così chi non ha la versione inglese vede lo splash identico a prima.
-  let firstKind = "it";
-  try { if (localStorage.getItem("mv_splash") === "en") firstKind = "en"; } catch {}
+  // Logo dello splash: parte subito con la lingua ricordata dall'ultima volta; se non c'è (primo avvio) resta neutrale,
+  // poi si adatta a ciò che risponde il server. Nessun logo italiano di partenza.
+  let firstKind = "neutral";
+  try { const k = localStorage.getItem("mv_splash"); if (k === "en" || k === "it") firstKind = k; } catch {}
   const sk = boot.loading ? firstKind : boot.pick ? "neutral" : boot.lang || "it";
   const items = [["home", I.Home, "Home"], ["search", I.Search, "Cerca"], ...(features.timeline ? [["timeline", I.Clock, "Timeline"]] : []), ...(features.doom && Date.now() <= DOOM_OPEN_UNTIL ? [["doom", I.Mask, "Doomsday"]] : []), ["profile", I.User, "Profilo"], ...(me?.isAdmin ? [["admin", I.Shield, "Admin"]] : [])];
   return (
