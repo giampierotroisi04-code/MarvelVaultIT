@@ -25,7 +25,7 @@ Apri nel browser:
 ```
 https://TUOSITO.netlify.app/api/setup?key=IL_TUO_WEBHOOK_SECRET
 ```
-Se vedi `"ok":true` due volte, il bot è collegato e il bottone **Marvel Italia Streaming** compare nella chat.
+Se vedi `"ok":true` due volte, il bot è collegato e il bottone **Marvel Streaming** compare nella chat.
 
 ## 5. Usa l'app
 - Scrivi `/start` al bot e apri l'app. Premi **START** serve a ogni utente per ricevere i video.

@@ -655,8 +655,9 @@ async function botUpdate(u) {
       if (msg.text.startsWith("/start"))
         await tg("sendMessage", {
           chat_id: chat,
-          text: L("🦸 Benvenuto in MARVEL ITALIA STREAMING!\nApri il catalogo qui sotto.", "🦸 Welcome to MARVEL ENGLISH STREAMING!\nOpen the catalog below."),
-          reply_markup: { inline_keyboard: [[{ text: L("▶ Apri Marvel Italia Streaming", "▶ Open Marvel English Streaming"), web_app: { url: SITE } }]] },
+          // il messaggio di start è sempre in inglese, per tutti
+          text: "🦸 Welcome to MARVEL STREAMING!\nOpen the catalog below.",
+          reply_markup: { inline_keyboard: [[{ text: "▶ Open Marvel Streaming", web_app: { url: SITE } }]] },
         });
       else if (msg.text.startsWith("/admin") && admins().includes(String(msg.from.id)))
         await tg("sendMessage", {
@@ -697,7 +698,7 @@ const handler = async (req) => {
     if (url.searchParams.get("key") !== process.env.WEBHOOK_SECRET)
       return json({ error: "forbidden", secretSet: !!process.env.WEBHOOK_SECRET, secretLength: (process.env.WEBHOOK_SECRET || "").length, keyLength: (url.searchParams.get("key") || "").length, tokenSet: !!process.env.BOT_TOKEN }, 403);
     const w = await tg("setWebhook", { url: SITE + "/api/bot", secret_token: process.env.WEBHOOK_SECRET, allowed_updates: ["message", "callback_query", "channel_post"] });
-    const mb = await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Marvel Italia Streaming", web_app: { url: SITE } } });
+    const mb = await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Marvel Streaming", web_app: { url: SITE } } });
     return json({ webhook: w, menu: mb });
   }
 
