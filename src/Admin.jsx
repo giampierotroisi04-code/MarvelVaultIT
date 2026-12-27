@@ -344,6 +344,25 @@ function Stats() {
 
 // ---------- Testi non tradotti (versione inglese) ----------
 // Mostra i testi italiani che l'app ha incontrato mentre la guardavi in inglese e che non hanno ancora una traduzione.
+// Azzera la mia scelta lingua e ricarica l'app come al primo avvio (per testare la Home). Gli altri utenti non vengono toccati.
+function ResetMyLang({ say }) {
+  const reset = async () => {
+    if (!(await ask("Azzerare la tua scelta della lingua? L'app si ricarica."))) return;
+    try { await api("lang", { body: { reset: true } }); } catch { return say("Errore"); }
+    try {
+      sessionStorage.removeItem("mv_adminlang");
+      localStorage.removeItem("mv_splash"); // così lo splash riparte dal logo neutrale
+    } catch {}
+    location.reload();
+  };
+  return (
+    <>
+      <button className="btn" onClick={reset}>Reset della mia lingua</button>
+      <p className="hint">Solo il tuo profilo. La scelta ricompare se la versione inglese è attiva per admin o per tutti.</p>
+    </>
+  );
+}
+
 function Missing() {
   const [list, setList] = useState(missingStrings());
   if (!list.length && !document.documentElement.dataset.lang) return null;
@@ -1161,7 +1180,7 @@ export default function Admin({ say, onChange }) {
     if (tab === "cats") return <Cats cats={db.categories} media={db.media} reload={reload} />;
     if (tab === "stats") return <Stats />;
     if (tab === "credits") return <Credits say={say} />;
-    if (tab === "features") return <><Vis k="lang" label="Versione inglese (scelta lingua per tutti)" def="off" features={db.features} say={say} onDone={reload} /><Missing /><Vis k="novita" label="Novità: X su Continua a guardare e Segna visto in Timeline" features={db.features} say={say} onDone={reload} /><Vis k="stats" label="Statistiche personali" features={db.features} say={say} onDone={reload} /><Vis k="wrap" label="MCU Wrapped (lancio manuale)" def="off" features={db.features} say={say} onDone={reload} /><Vis k="coffee" label="Card BuyMeACoffee" def="off" features={db.features} say={say} onDone={reload} /><Coffee coffee={db.coffee} say={say} onDone={reload} /></>;
+    if (tab === "features") return <><Vis k="lang" label="Versione inglese (scelta lingua per tutti)" def="off" features={db.features} say={say} onDone={reload} /><ResetMyLang say={say} /><Missing /><Vis k="novita" label="Novità: X su Continua a guardare e Segna visto in Timeline" features={db.features} say={say} onDone={reload} /><Vis k="stats" label="Statistiche personali" features={db.features} say={say} onDone={reload} /><Vis k="wrap" label="MCU Wrapped (lancio manuale)" def="off" features={db.features} say={say} onDone={reload} /><Vis k="coffee" label="Card BuyMeACoffee" def="off" features={db.features} say={say} onDone={reload} /><Coffee coffee={db.coffee} say={say} onDone={reload} /></>;
     if (tab === "titles") return <><Runtimes media={db.media} say={say} onDone={reload} /><TmdbDates say={say} onDone={reload} /><TrailerFetch say={say} onDone={reload} /></>;
     if (tab === "bot") return <><Backup say={say} /><Broadcast say={say} /><Anniv say={say} /></>;
     if (tab === "timeline") return <><Vis k="timeline" features={db.features} say={say} onDone={reload} /><Timeline media={db.media} timeline={db.timeline} out={db.timelineOut} q={q} say={say} onDone={reload} /></>;

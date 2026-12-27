@@ -774,7 +774,15 @@ const handler = async (req) => {
 
   // scelta della lingua (una volta per utente; si può cambiare dal Profilo)
   if (a === "lang" && req.method === "POST") {
-    const { lang } = await req.json();
+    const { lang, reset } = await req.json();
+    // test: un admin azzera la scelta lingua del SOLO proprio profilo (user.id viene da Telegram)
+    if (reset) {
+      if (!isAdmin) return json({ error: "forbidden" }, 403);
+      const me = await getUser(user.id);
+      delete me.lang;
+      await store().setJSON(`user:${user.id}`, me);
+      return json({ ok: true });
+    }
     if (!["it", "en"].includes(lang)) return json({ error: "bad request" }, 400);
     if (!langOn(await getLangFlag(), isAdmin)) return json({ error: "forbidden" }, 403);
     const u = await getUser(user.id);
