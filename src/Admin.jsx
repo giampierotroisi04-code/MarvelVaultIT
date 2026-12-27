@@ -1035,6 +1035,35 @@ function Broadcast({ say }) {
   );
 }
 
+// ---------- Furbetti (usciti dal canale) ----------
+function CheckSubs() {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const run = async () => {
+    if (!(await ask("Controllo tutti gli utenti e mando la richiesta di iscrizione a chi non è nel canale. Procedo?"))) return;
+    setBusy(true);
+    const t = { done: 0, total: 0, out: 0, warned: 0, errors: 0, detail: "" };
+    try {
+      for (let offset = 0; ;) {
+        const r = await api("admin/check-subs", { body: { offset } });
+        offset = r.next;
+        t.done = r.next; t.total = r.total; t.out += r.out; t.warned += r.warned; t.errors += r.errors; t.detail = r.detail || t.detail;
+        setRes({ ...t });
+        if (r.done) break;
+      }
+    } catch (e) { alert(e.data?.error || "Controllo interrotto"); }
+    setBusy(false);
+  };
+  return (
+    <div className="box">
+      <b>Controllo iscritti al canale</b>
+      <p className="hint">Chi è uscito (o non si è mai iscritto) riceve dal bot la richiesta di iscriversi. Gli admin sono esclusi.</p>
+      <button className="btn red small" disabled={busy} onClick={run}>{busy ? "Controllo…" : "Controlla e avvisa"}</button>
+      {res && <p className="hint">Controllati {res.done} su {res.total} · fuori dal canale: {res.out} · avvisati: {res.warned}{res.errors ? ` · non verificabili: ${res.errors} (${res.detail})` : ""}</p>}
+    </div>
+  );
+}
+
 // ---------- Anniversari ----------
 function Anniv({ say }) {
   const [busy, setBusy] = useState(false);
@@ -1182,7 +1211,7 @@ export default function Admin({ say, onChange }) {
     if (tab === "credits") return <Credits say={say} />;
     if (tab === "features") return <><Vis k="lang" label="Versione inglese (scelta lingua per tutti)" def="off" features={db.features} say={say} onDone={reload} /><ResetMyLang say={say} /><Missing /><Vis k="novita" label="Novità: X su Continua a guardare e Segna visto in Timeline" features={db.features} say={say} onDone={reload} /><Vis k="stats" label="Statistiche personali" features={db.features} say={say} onDone={reload} /><Vis k="wrap" label="MCU Wrapped (lancio manuale)" def="off" features={db.features} say={say} onDone={reload} /><Vis k="coffee" label="Card BuyMeACoffee" def="off" features={db.features} say={say} onDone={reload} /><Coffee coffee={db.coffee} say={say} onDone={reload} /></>;
     if (tab === "titles") return <><Runtimes media={db.media} say={say} onDone={reload} /><TmdbDates say={say} onDone={reload} /><TrailerFetch say={say} onDone={reload} /></>;
-    if (tab === "bot") return <><Backup say={say} /><Broadcast say={say} /><Anniv say={say} /></>;
+    if (tab === "bot") return <><Backup say={say} /><Broadcast say={say} /><CheckSubs /><Anniv say={say} /></>;
     if (tab === "timeline") return <><Vis k="timeline" features={db.features} say={say} onDone={reload} /><Timeline media={db.media} timeline={db.timeline} out={db.timelineOut} q={q} say={say} onDone={reload} /></>;
     if (tab === "doom") return <><Vis k="doom" features={db.features} say={say} onDone={reload} /><DoomAdmin media={db.media} doom={db.doomsday} q={q} say={say} onDone={reload} /></>;
     if (tab === "autolink") return <AutoLink media={db.media} onDone={reload} />;

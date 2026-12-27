@@ -275,16 +275,18 @@ const notifyAdmins = (text) =>
 
 // ---------- Iscrizione obbligatoria al canale ----------
 const subCache = new Map();
-async function isSubscribed(userId) {
+// fresh = chiede a Telegram senza usare la cache (apertura app e invio video: chi esce dal canale viene fermato subito)
+async function isSubscribed(userId, fresh = false) {
   const ch = process.env.REQUIRED_CHANNEL;
   if (!ch) return { ok: true };
   const c = subCache.get(userId);
-  if (c && Date.now() - c.t < 5 * 60000) return { ok: true };
+  if (!fresh && c && Date.now() - c.t < 5 * 60000) return { ok: true };
   const r = await tg("getChatMember", { chat_id: ch, user_id: userId });
   if (!r.ok) { console.warn("getChatMember:", r.description); return { ok: true, error: r.description }; } // se il controllo non funziona, non blocca nessuno
   const st = r.result.status;
   const ok = ["member", "administrator", "creator"].includes(st) || (st === "restricted" && r.result.is_member);
   if (ok) subCache.set(userId, { t: Date.now() });
+  else subCache.delete(userId);
   return { ok };
 }
 
@@ -676,7 +678,7 @@ async function botUpdate(u) {
       const next = i >= 0 ? eps[i + 1] : null;
       if (!next) await tg("answerCallbackQuery", { callback_query_id: cb.id, text: L("Era l'ultimo episodio 🎬", "That was the last episode 🎬") });
       else if (limited(cb.from.id)) await tg("answerCallbackQuery", { callback_query_id: cb.id, text: L("Piano! Riprova tra poco", "Easy! Try again shortly") });
-      else if (!admins().includes(String(cb.from.id)) && !(await isSubscribed(cb.from.id)).ok)
+      else if (!admins().includes(String(cb.from.id)) && !(await isSubscribed(cb.from.id, true)).ok)
         await tg("answerCallbackQuery", { callback_query_id: cb.id, text: L("Iscriviti al canale per continuare", "Join the channel to continue"), show_alert: true });
       else {
         await tg("answerCallbackQuery", { callback_query_id: cb.id });
@@ -714,7 +716,7 @@ const handler = async (req) => {
   const isAdmin = admins().includes(String(user.id));
 
   if (a === "me") {
-    const sub = isAdmin ? { ok: true } : await isSubscribed(user.id);
+    const sub = isAdmin ? { ok: true } : await isSubscribed(user.id, true);
     if (!isAdmin) await touch(user).catch(() => {});
     const on = langOn(await getLangFlag(), isAdmin); // la scelta lingua compare solo a chi ha la funzione attiva
     const lang = on ? (await getUser(user.id)).lang || null : null;
@@ -755,7 +757,7 @@ const handler = async (req) => {
   }
 
   // tutto il resto richiede l'iscrizione al canale (gli admin sono esclusi)
-  if (!isAdmin && !(await isSubscribed(user.id)).ok) return json({ error: "not_subscribed" }, 403);
+  if (!isAdmin && !(await isSubscribed(user.id, a === "watch")).ok) return json({ error: "not_subscribed" }, 403);
 
   if (a === "catalog") {
     const db = await getDb();
@@ -1348,6 +1350,36 @@ const handler = async (req) => {
 
     // Messaggio a tutti gli utenti (con pulsante verso il bot). Si invia a blocchi: l'app richiama finché "done" è true.
     // test: lo manda solo a chi lo sta inviando · countOnly: restituisce solo il numero di destinatari.
+    // Furbetti: controlla tutti gli utenti e a chi non è nel canale manda la richiesta di iscrizione.
+    // A blocchi di 10 (limite di richieste del Worker): l'app richiama finché "done" è true.
+    if (b === "check-subs" && req.method === "POST") {
+      const ch = process.env.REQUIRED_CHANNEL;
+      if (!ch) return json({ error: "Nessun canale obbligatorio (REQUIRED_CHANNEL)" }, 400);
+      const { offset = 0 } = await req.json().catch(() => ({}));
+      const ids = Object.keys((await getStats()).users || {}).filter((id) => !admins().includes(id)).sort();
+      const start = Math.max(0, Number(offset) || 0), batch = ids.slice(start, start + 10);
+      const flag = await getLangFlag();
+      let out = 0, warned = 0, errors = 0, detail = "";
+      await Promise.all(batch.map(async (id) => {
+        const s = await isSubscribed(Number(id), true);
+        if (s.error) { errors++; detail = s.error; return; }
+        if (s.ok) return;
+        out++;
+        const en = langOn(flag, false) && (await getUser(id).catch(() => null))?.lang === "en";
+        const r = await tg("sendMessage", {
+          chat_id: id,
+          text: en ? "⚠️ You're not in our channel. Join it to keep using Marvel English Streaming." : "⚠️ Non risulti iscritto al canale. Iscriviti per continuare a usare Marvel Italia Streaming.",
+          reply_markup: { inline_keyboard: [
+            [{ text: en ? "Join the channel" : "Iscriviti al canale", url: `https://t.me/${ch.replace("@", "")}` }],
+            [{ text: en ? "✅ I've joined" : "✅ Mi sono iscritto", web_app: { url: SITE } }],
+          ] },
+        }).catch(() => null);
+        if (r?.ok) warned++;
+      }));
+      const next = start + batch.length;
+      return json({ done: next >= ids.length, next, total: ids.length, out, warned, errors, detail });
+    }
+
     if (b === "broadcast" && req.method === "POST") {
       const { text = "", textEn = "", test = false, countOnly = false, offset = 0 } = await req.json().catch(() => ({}));
       const clean = (t) => String(t || "").trim().slice(0, 4000);
