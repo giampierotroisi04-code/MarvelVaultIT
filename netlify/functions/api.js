@@ -735,6 +735,25 @@ const handler = async (req) => {
     } catch { return json({ photo: "" }); }
   }
 
+  // scelta della lingua (una volta per utente; si può cambiare dal Profilo)
+  if (a === "lang" && req.method === "POST") {
+    const { lang, reset } = await req.json();
+    // test: un admin azzera la scelta lingua del SOLO proprio profilo (user.id viene da Telegram)
+    if (reset) {
+      if (!isAdmin) return json({ error: "forbidden" }, 403);
+      const me = await getUser(user.id);
+      delete me.lang;
+      await store().setJSON(`user:${user.id}`, me);
+      return json({ ok: true });
+    }
+    if (!["it", "en"].includes(lang)) return json({ error: "bad request" }, 400);
+    if (!langOn(await getLangFlag(), isAdmin)) return json({ error: "forbidden" }, 403);
+    const u = await getUser(user.id);
+    u.lang = lang;
+    await store().setJSON(`user:${user.id}`, u);
+    return json({ ok: true, lang });
+  }
+
   // tutto il resto richiede l'iscrizione al canale (gli admin sono esclusi)
   if (!isAdmin && !(await isSubscribed(user.id)).ok) return json({ error: "not_subscribed" }, 403);
 
@@ -770,25 +789,6 @@ const handler = async (req) => {
     u.settings = { ...(u.settings || {}), [key]: val };
     await store().setJSON(`user:${user.id}`, u);
     return json(u);
-  }
-
-  // scelta della lingua (una volta per utente; si può cambiare dal Profilo)
-  if (a === "lang" && req.method === "POST") {
-    const { lang, reset } = await req.json();
-    // test: un admin azzera la scelta lingua del SOLO proprio profilo (user.id viene da Telegram)
-    if (reset) {
-      if (!isAdmin) return json({ error: "forbidden" }, 403);
-      const me = await getUser(user.id);
-      delete me.lang;
-      await store().setJSON(`user:${user.id}`, me);
-      return json({ ok: true });
-    }
-    if (!["it", "en"].includes(lang)) return json({ error: "bad request" }, 400);
-    if (!langOn(await getLangFlag(), isAdmin)) return json({ error: "forbidden" }, 403);
-    const u = await getUser(user.id);
-    u.lang = lang;
-    await store().setJSON(`user:${user.id}`, u);
-    return json({ ok: true, lang });
   }
 
   // foto del Wrapped: l'app la crea sul telefono, il bot la manda nella chat (da lì si salva o si inoltra)

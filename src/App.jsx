@@ -1087,6 +1087,34 @@ function Search({ media, go, user, say, watch }) {
   );
 }
 
+// Iscrizione obbligatoria: chiede "Ti sei iscritto?" nella lingua scelta e controlla sul server che sia vero.
+function Gate({ channel, onOk }) {
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const link = `https://t.me/${channel.replace("@", "")}`;
+  const join = () => (tg?.openTelegramLink ? tg.openTelegramLink(link) : window.open(link));
+  const yes = async () => {
+    setBusy(true); setMsg("");
+    try {
+      if ((await api("me")).subscribed) return onOk();
+      setMsg("Non risulti ancora iscritto. Iscriviti al canale e riprova.");
+    } catch { setMsg("Controllo non riuscito, riprova."); }
+    setBusy(false);
+  };
+  const no = () => { setMsg("Iscriviti al canale, poi torna qui e tocca «Sì»."); join(); };
+  return (
+    <div className="center">
+      <img className="biglogo" src={logoUrl("neutral")} alt="" />
+      <h1 className="ptitle">Ti sei iscritto al canale?</h1>
+      <p>Per usare Marvel Italia Streaming devi essere iscritto a {channel}.</p>
+      <button className="btn primary" disabled={busy} onClick={yes}>{busy ? "Controllo…" : "Sì"}</button>
+      <button className="btn" disabled={busy} onClick={no}>No</button>
+      {msg && <p role="status">{msg}</p>}
+      <button className="btn" onClick={join}>Iscriviti al canale</button>
+    </div>
+  );
+}
+
 export default function App() {
   const [boot, setBoot] = useState({ loading: true });
   const [stack, setStack] = useState(() => {
@@ -1247,19 +1275,8 @@ export default function App() {
       </div>
     );
   else if (boot.pick) body = <LangPick onPick={pickLang} />;
-  else if (boot.gate) {
-    const ch = boot.me?.channel || "";
-    const link = `https://t.me/${ch.replace("@", "")}`;
-    body = (
-      <div className="center">
-        <img className="biglogo" src={logoUrl("neutral")} alt="" />
-        <h1 className="ptitle">Iscriviti per continuare</h1>
-        <p>Per usare Marvel Italia Streaming devi essere iscritto a {ch}.</p>
-        <button className="btn primary" onClick={() => (tg?.openTelegramLink ? tg.openTelegramLink(link) : window.open(link))}>Iscriviti al canale</button>
-        <button className="btn" onClick={load}>Ho già fatto, controlla</button>
-      </div>
-    );
-  } else if (!boot.loading) {
+  else if (boot.gate) body = <Gate channel={boot.me?.channel || ""} onOk={() => { setBoot({ loading: true }); load(); }} />;
+  else if (!boot.loading) {
     if (view.n === "home") {
       // titoli già disponibili e titoli "in arrivo" (aggiunti dall'admin) restano separati
       const avail = recent.filter((m) => !isSoon(m));
