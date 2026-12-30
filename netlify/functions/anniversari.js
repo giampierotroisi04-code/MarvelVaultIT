@@ -23,7 +23,6 @@ export default async () => {
   if (!process.env.BOT_TOKEN || !admins.length) return;
   const store = getStore({ name: "vault", consistency: "strong" });
   await runAnniversaries({ store, tg, admins, site: process.env.SITE_URL || "" });
-  // catalogo inglese: gli avvisi arrivano comunque solo agli admin, e solo se la versione inglese non è spenta
-  const flag = (await store.get("lang:flag", { type: "json" }).catch(() => null))?.value;
-  if (flag === "admin" || flag === "all") await runAnniversaries({ store, tg, admins, site: process.env.SITE_URL || "", lang: "en" });
+  // catalogo inglese: gli avvisi arrivano comunque solo agli admin
+  await runAnniversaries({ store, tg, admins, site: process.env.SITE_URL || "", lang: "en" });
 };

@@ -351,14 +351,14 @@ function ResetMyLang({ say }) {
     try { await api("lang", { body: { reset: true } }); } catch { return say("Errore"); }
     try {
       sessionStorage.removeItem("mv_adminlang");
-      localStorage.removeItem("mv_splash"); // così lo splash riparte dal logo neutrale
+      localStorage.removeItem("mv_splash2"); // così lo splash riparte dal logo neutrale
     } catch {}
     location.reload();
   };
   return (
     <>
       <button className="btn" onClick={reset}>Reset della mia lingua</button>
-      <p className="hint">Solo il tuo profilo. La scelta ricompare se la versione inglese è attiva per admin o per tutti.</p>
+      <p className="hint">Solo il tuo profilo.</p>
     </>
   );
 }
@@ -804,21 +804,6 @@ function Runtimes({ media, say, onDone }) {
   );
 }
 
-// ---------- Visibilità di una novità ----------
-function Vis({ k, features = {}, say, onDone, label = "Visibilità", def = "admin" }) {
-  const cur = features[k] ?? def;
-  const set = async (value) => { try { await api("admin/features", { body: { key: k, value } }); say(value === "all" ? "Ora è pubblica per tutti" : value === "admin" ? "Visibile solo agli admin" : "Nascosta"); onDone?.(); } catch { alert("Errore"); } };
-  return (
-    <div className="box">
-      <b>{label}</b>
-      <div className="chips">
-        {[["off", "Nascosta"], ["admin", "Solo admin"], ["all", "Pubblica"]].map(([v, l]) => <button key={v} className={"chip" + (cur === v ? " on" : "")} onClick={() => set(v)}>{l}</button>)}
-      </div>
-      {cur !== "all" && <p className="hint">Gli utenti non la vedono. Quando è pronta, premi <b>Pubblica</b>.</p>}
-    </div>
-  );
-}
-
 // ---------- BuyMeACoffee: indirizzo e testo ----------
 function Coffee({ coffee = {}, say, onDone }) {
   const [url, setUrl] = useState(coffee.url || "");
@@ -1167,7 +1152,7 @@ const HINTS = {
   reports: "Problemi segnalati dagli utenti sui video.",
   stats: "Utenti, video inviati e titoli più guardati.",
   credits: "Spazio e operazioni del bucket R2 rispetto ai limiti gratuiti.",
-  features: "Scegli chi può vedere le statistiche personali e MCU Wrapped.",
+  features: "Test della lingua, traduzioni mancanti e card BuyMeACoffee.",
   titles: "Durate e date di uscita prese da TMDB.",
   bot: "Backup del catalogo, messaggio a tutti gli utenti e controllo degli anniversari.",
 };
@@ -1209,11 +1194,11 @@ export default function Admin({ say, onChange }) {
     if (tab === "cats") return <Cats cats={db.categories} media={db.media} reload={reload} />;
     if (tab === "stats") return <Stats />;
     if (tab === "credits") return <Credits say={say} />;
-    if (tab === "features") return <><Vis k="lang" label="Versione inglese (scelta lingua per tutti)" def="off" features={db.features} say={say} onDone={reload} /><ResetMyLang say={say} /><Missing /><Vis k="novita" label="Novità: X su Continua a guardare e Segna visto in Timeline" features={db.features} say={say} onDone={reload} /><Vis k="stats" label="Statistiche personali" features={db.features} say={say} onDone={reload} /><Vis k="wrap" label="MCU Wrapped (lancio manuale)" def="off" features={db.features} say={say} onDone={reload} /><Vis k="coffee" label="Card BuyMeACoffee" def="off" features={db.features} say={say} onDone={reload} /><Coffee coffee={db.coffee} say={say} onDone={reload} /></>;
+    if (tab === "features") return <><ResetMyLang say={say} /><Missing /><Coffee coffee={db.coffee} say={say} onDone={reload} /></>;
     if (tab === "titles") return <><Runtimes media={db.media} say={say} onDone={reload} /><TmdbDates say={say} onDone={reload} /><TrailerFetch say={say} onDone={reload} /></>;
     if (tab === "bot") return <><Backup say={say} /><Broadcast say={say} /><CheckSubs /><Anniv say={say} /></>;
-    if (tab === "timeline") return <><Vis k="timeline" features={db.features} say={say} onDone={reload} /><Timeline media={db.media} timeline={db.timeline} out={db.timelineOut} q={q} say={say} onDone={reload} /></>;
-    if (tab === "doom") return <><Vis k="doom" features={db.features} say={say} onDone={reload} /><DoomAdmin media={db.media} doom={db.doomsday} q={q} say={say} onDone={reload} /></>;
+    if (tab === "timeline") return <><Timeline media={db.media} timeline={db.timeline} out={db.timelineOut} q={q} say={say} onDone={reload} /></>;
+    if (tab === "doom") return <><DoomAdmin media={db.media} doom={db.doomsday} q={q} say={say} onDone={reload} /></>;
     if (tab === "autolink") return <AutoLink media={db.media} onDone={reload} />;
     if (tab === "requests") return <Inbox kind="request" />;
     if (tab === "reports") return <Inbox kind="report" />;

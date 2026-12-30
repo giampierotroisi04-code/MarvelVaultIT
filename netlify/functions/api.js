@@ -187,16 +187,10 @@ const curLang = () => als.getStore()?.lang || "it";
 const dbKey = () => (curLang() === "en" ? "catalog-en" : "catalog");
 const getDb = async () => (await store().get(dbKey(), { type: "json" })) || { media: [], categories: [] };
 const saveDb = (db) => store().setJSON(dbKey(), db);
-// Interruttore "versione inglese": off (nessuno) · admin (solo admin) · all (tutti). Sta in un file suo, sempre lo stesso per le due lingue.
-const getLangFlag = async () => (await store().get("lang:flag", { type: "json" }).catch(() => null))?.value || "off";
 const L = (it, en) => (curLang() === "en" ? en : it); // testo per lingua (bot, messaggi)
 const TM = () => (curLang() === "en" ? "en-US" : "it-IT"); // lingua dei dati TMDB
-// lingua scelta da un utente (per il bot): italiano se la funzione non è attiva per lui
-const userLang = async (uid) => {
-  if (!langOn(await getLangFlag(), admins().includes(String(uid)))) return "it";
-  return (await getUser(uid))?.lang === "en" ? "en" : "it";
-};
-const langOn = (flag, isAdmin) => flag === "all" || (flag === "admin" && isAdmin);
+// lingua scelta da un utente (per il bot)
+const userLang = async (uid) => ((await getUser(uid))?.lang === "en" ? "en" : "it");
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const toDay = (ts) => new Date(ts).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const who = (u) => (u.username ? "@" + u.username : u.first_name || u.name || "utente");
@@ -718,9 +712,8 @@ const handler = async (req) => {
   if (a === "me") {
     const sub = isAdmin ? { ok: true } : await isSubscribed(user.id, true);
     if (!isAdmin) await touch(user).catch(() => {});
-    const on = langOn(await getLangFlag(), isAdmin); // la scelta lingua compare solo a chi ha la funzione attiva
-    const lang = on ? (await getUser(user.id)).lang || null : null;
-    return json({ user: { id: user.id, name: user.first_name }, isAdmin, langOn: on, lang, botUsername: String(process.env.BOT_USERNAME || BOT_USERNAME).trim().replace(/^@/, ""), appName: process.env.BOT_APP_NAME || "", subscribed: sub.ok, channel: process.env.REQUIRED_CHANNEL || "" });
+    const lang = (await getUser(user.id)).lang || null;
+    return json({ user: { id: user.id, name: user.first_name }, isAdmin, lang, botUsername: String(process.env.BOT_USERNAME || BOT_USERNAME).trim().replace(/^@/, ""), appName: process.env.BOT_APP_NAME || "", subscribed: sub.ok, channel: process.env.REQUIRED_CHANNEL || "" });
   }
 
   // foto profilo più recente, letta da Telegram (data URL, perché <img> non può inviare l'header di autenticazione)
@@ -749,7 +742,6 @@ const handler = async (req) => {
       return json({ ok: true });
     }
     if (!["it", "en"].includes(lang)) return json({ error: "bad request" }, 400);
-    if (!langOn(await getLangFlag(), isAdmin)) return json({ error: "forbidden" }, 403);
     const u = await getUser(user.id);
     u.lang = lang;
     await store().setJSON(`user:${user.id}`, u);
@@ -763,13 +755,10 @@ const handler = async (req) => {
     const db = await getDb();
     const rt = (await store().get("ratings", { type: "json" })) || {};
     const st = await getStats().catch(() => ({ media: {} }));
-    const feats = Object.fromEntries(["timeline", "doom", "stats", "wrap", "coffee", "novita"].map((k) => { const v = db.features?.[k] ?? (k === "wrap" || k === "coffee" ? "off" : "admin"); return [k, k === "stats" || k === "doom" || v === "all" || (v === "admin" && isAdmin)]; })); // statistiche e Doomsday sono sempre pubbliche
     return json({
       media: db.media.filter((m) => m.visible !== false).map((m) => ({ ...pub(m), player: playerView(m, isAdmin), views: st.media?.[m.id]?.s || 0, rating: rt[m.id]?.count ? { avg: Math.round((rt[m.id].sum / rt[m.id].count) * 10) / 10, count: rt[m.id].count } : null })),
       categories: db.categories.filter((x) => x.visible !== false),
-      // novità con interruttore: "off" nascosta, "admin" solo admin (default; Wrap e Caffè partono nascosti), "all" tutti
-      features: feats,
-      coffee: feats.coffee && /^https:\/\//.test(db.coffee?.url || "") ? { url: db.coffee.url, text: db.coffee.text || "" } : null, // BuyMeACoffee
+      coffee: /^https:\/\//.test(db.coffee?.url || "") ? { url: db.coffee.url, text: db.coffee.text || "" } : null, // BuyMeACoffee
       timeline: db.timeline || [],
       timelineOut: db.timelineOut || [],
       doomsday: db.doomsday || { ids: [], minutes: {}, date: "2026-12-16" },
@@ -975,7 +964,7 @@ const handler = async (req) => {
     }
     if (b === "catalog") {
       const db = await getDb();
-      return json({ ...db, lang: curLang(), features: { ...(db.features || {}), lang: await getLangFlag() } });
+      return json({ ...db, lang: curLang() });
     }
     if (b === "autolink" && req.method === "GET") { // ogni catalogo vede i suoi post da collegare
       const p = await getPending(), lg = curLang();
@@ -1210,21 +1199,7 @@ const handler = async (req) => {
       return json({ results, tmdbOn: !!key });
     }
 
-    if (b === "features" && req.method === "POST") {
-      const { key, value } = await req.json();
-      if (key === "lang") { // versione inglese: vale per tutta l'app, non per un solo catalogo
-        if (!["off", "admin", "all"].includes(value)) return json({ error: "bad request" }, 400);
-        await store().setJSON("lang:flag", { value });
-        return json({ ok: true });
-      }
-      if (!["timeline", "doom", "stats", "wrap", "coffee", "novita"].includes(key) || !["off", "admin", "all"].includes(value)) return json({ error: "bad request" }, 400);
-      const db = await getDb();
-      db.features = { ...(db.features || {}), [key]: value };
-      await saveDb(db);
-      return json({ ok: true });
-    }
-
-    // BuyMeACoffee: indirizzo e testo della card (la visibilità si decide con l'interruttore "coffee")
+    // BuyMeACoffee: indirizzo e testo della card
     if (b === "coffee" && req.method === "POST") {
       const { url = "", text = "" } = await req.json();
       let ok = false;
@@ -1358,14 +1333,13 @@ const handler = async (req) => {
       const { offset = 0 } = await req.json().catch(() => ({}));
       const ids = Object.keys((await getStats()).users || {}).filter((id) => !admins().includes(id)).sort();
       const start = Math.max(0, Number(offset) || 0), batch = ids.slice(start, start + 10);
-      const flag = await getLangFlag();
       let out = 0, warned = 0, errors = 0, detail = "";
       await Promise.all(batch.map(async (id) => {
         const s = await isSubscribed(Number(id), true);
         if (s.error) { errors++; detail = s.error; return; }
         if (s.ok) return;
         out++;
-        const en = langOn(flag, false) && (await getUser(id).catch(() => null))?.lang === "en";
+        const en = (await userLang(id).catch(() => "it")) === "en";
         const r = await tg("sendMessage", {
           chat_id: id,
           text: en ? "⚠️ You're not in our channel. Join it to keep using Marvel English Streaming." : "⚠️ Non risulti iscritto al canale. Iscriviti per continuare a usare Marvel Italia Streaming.",
@@ -1479,7 +1453,7 @@ const langOf = async (req) => {
   if (req.headers.get("x-lang") !== "en") return "it";
   const u = checkInitData(req.headers.get("x-init-data"));
   if (!u) return "it";
-  return admins().includes(String(u.id)) || (await getLangFlag()) === "all" ? "en" : "it";
+  return "en";
 };
 
 export default async (req, context) => {

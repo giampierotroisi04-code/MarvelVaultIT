@@ -516,7 +516,7 @@ function BotGuide() {
   );
 }
 
-function ProfilePage({ media, user, me, categories = [], coffee = null, features = {}, go, say, setSetting }) {
+function ProfilePage({ media, user, me, categories = [], coffee = null, go, say, setSetting }) {
   const [wrap, setWrap] = useState(false);
   const [rep, setRep] = useState(false);
   const [req, setReq] = useState(false);
@@ -564,7 +564,7 @@ function ProfilePage({ media, user, me, categories = [], coffee = null, features
           ? <Grid items={list} go={go} user={user} />
           : <div className="prof-empty"><I.Bookmark size={28} /><b>La tua lista è vuota</b><p>Salva film e serie con il segnalibro per ritrovarli qui.</p></div>)}
 
-        {tab === "stats" && <StatsView media={media} user={user} categories={categories} wrapOn={!!features.wrap} openWrap={() => setWrap(true)} />}
+        {tab === "stats" && <StatsView media={media} user={user} categories={categories} wrapOn openWrap={() => setWrap(true)} />}
 
         {tab === "settings" && (
           <div className="prof-help">
@@ -597,8 +597,6 @@ function ProfilePage({ media, user, me, categories = [], coffee = null, features
                 </button>
               );
             })}
-            {me?.langOn && (
-              <>
                 <div className="set-h">Lingua</div>
                 <div className="chips" style={{ padding: "4px 16px 12px" }}>
                   {[["it", "🇮🇹 Italiano"], ["en", "🇬🇧 English"]].map(([v, l]) => (
@@ -609,8 +607,6 @@ function ProfilePage({ media, user, me, categories = [], coffee = null, features
                     }}>{l}</button>
                   ))}
                 </div>
-              </>
-            )}
             <div className="set-h">Generale</div>
             <button className="set-row" role="switch" aria-checked={vib} onClick={() => { setSetting("haptics", !vib); if (!vib) tg?.HapticFeedback?.impactOccurred?.("medium"); }}>
               <span className="help-tx"><b>Vibrazione</b><small>Un leggero feedback quando tocchi, voti o segni un titolo come visto.</small></span>
@@ -649,7 +645,7 @@ function ProfilePage({ media, user, me, categories = [], coffee = null, features
       </div>
 
       <TmdbCredit />
-      {wrap && features.wrap && <WrapView media={media} user={user} me={me} categories={categories} onClose={() => setWrap(false)} />}
+      {wrap && <WrapView media={media} user={user} me={me} categories={categories} onClose={() => setWrap(false)} />}
       {rep && <ReportSheet media={media} say={say} onClose={() => { setRep(false); setTick((t) => t + 1); }} />}
       {req && <RequestSheet say={say} onClose={() => { setReq(false); setTick((t) => t + 1); }} />}
     </div>
@@ -1135,11 +1131,11 @@ export default function App() {
   const load = async () => {
     try {
       const me = await api("me");
-      if (me.langOn && !me.lang) return setBoot({ me, pick: true }); // prima volta: scelta della lingua
-      let l = me.langOn && me.lang ? me.lang : "it";
+      if (!me.lang) return setBoot({ me, pick: true }); // prima volta: scelta della lingua
+      let l = me.lang;
       if (me.isAdmin) { try { l = sessionStorage.getItem("mv_adminlang") || l; } catch {} } // l'admin può passare da un catalogo all'altro
       setLang(l);
-      try { document.documentElement.dataset.lang = l; localStorage.setItem("mv_splash", me.langOn && me.lang ? me.lang : "it"); } catch {}
+      try { document.documentElement.dataset.lang = l; localStorage.setItem("mv_splash2", me.lang); } catch {}
       if (!me.subscribed) return setBoot({ me, lang: l, gate: true });
       const cat = await api("catalog");
       setBoot({ me, lang: l, ...cat });
@@ -1178,7 +1174,7 @@ export default function App() {
     return () => tg.BackButton.offClick(back);
   }, [stack.length]);
 
-  const { media = [], categories = [], timeline = [], timelineOut = [], doomsday, features = {}, coffee = null, user = { watchlist: [], watched: [] }, me } = boot;
+  const { media = [], categories = [], timeline = [], timelineOut = [], doomsday, coffee = null, user = { watchlist: [], watched: [] }, me } = boot;
   hapticOn = user.settings?.haptics !== false;
   const notifs = (user.notifs || []).filter((n) => notifOn(user, n.type));
   const unread = notifs.filter((n) => n.at > (user.nread || 0)).length;
@@ -1308,7 +1304,7 @@ export default function App() {
           )}
           <div className="page">
             {/* ordine: in evidenza (sopra) · continua a guardare · più visti · ultime uscite · in arrivo · esplora */}
-            <Continue recent={user.recent} watched={user.watched} media={media} watch={watch} go={go} onRemove={features.novita ? removeRecent : undefined} />
+            <Continue recent={user.recent} watched={user.watched} media={media} watch={watch} go={go} onRemove={removeRecent} />
             <TopRail items={(boot.trending || []).map((id) => media.find((m) => m.id === id)).filter((m) => m && !isSoon(m)).slice(0, 10)} go={go} user={user} />
             <Rail title="Ultime uscite" items={avail.slice(0, 12)} go={go} user={user} />
             {soonList.length > 0 && (
@@ -1326,7 +1322,7 @@ export default function App() {
           </div>
         </div>
       );
-    } else if (view.n === "media" && find(view.id)) body = <Detail key={view.id + (view.season || "")} m={find(view.id)} user={user} me={me} watch={watch} toggle={toggle} say={say} rate={rate} unlock={unlock} setSeen={setSeen} trailerOn={!!features.novita} initSeason={view.season} />;
+    } else if (view.n === "media" && find(view.id)) body = <Detail key={view.id + (view.season || "")} m={find(view.id)} user={user} me={me} watch={watch} toggle={toggle} say={say} rate={rate} unlock={unlock} setSeen={setSeen} trailerOn initSeason={view.season} />;
     else if (view.n === "coll") body = <div className="page"><h1 className="ptitle">{view.title}</h1><Grid items={media.filter((m) => view.ids.includes(m.id)).sort(byRelease("asc"))} go={go} user={user} /></div>;
     else if (view.n === "cat") {
       const c = categories.find((x) => x.id === view.id);
@@ -1346,18 +1342,18 @@ export default function App() {
         </div>
       );
     } else if (view.n === "search") body = <Search media={media} go={go} user={user} say={say} watch={watch} />;
-    else if (view.n === "timeline" && features.timeline) body = <TimelineView media={media} timeline={timeline} out={timelineOut} user={user} go={go} toggle={toggle} setSeen={setSeen} showNew={!!features.novita} />;
-    else if (view.n === "doom" && features.doom && Date.now() <= DOOM_OPEN_UNTIL) body = <DoomView media={media} doom={doomsday} user={user} go={go} watch={watch} toggle={toggle} setSeen={setSeen} />;
-    else if (view.n === "profile" || view.n === "list" || view.n === "stats") body = <ProfilePage media={media} user={user} me={me} categories={categories} coffee={coffee} features={features} go={go} say={say} setSetting={setSetting} />;
+    else if (view.n === "timeline") body = <TimelineView media={media} timeline={timeline} out={timelineOut} user={user} go={go} toggle={toggle} setSeen={setSeen} showNew />;
+    else if (view.n === "doom" && Date.now() <= DOOM_OPEN_UNTIL) body = <DoomView media={media} doom={doomsday} user={user} go={go} watch={watch} toggle={toggle} setSeen={setSeen} />;
+    else if (view.n === "profile" || view.n === "list" || view.n === "stats") body = <ProfilePage media={media} user={user} me={me} categories={categories} coffee={coffee} go={go} say={say} setSetting={setSetting} />;
     else if (view.n === "admin" && me?.isAdmin) body = <Admin say={say} onChange={load} />;
   }
 
   // Logo dello splash: parte subito con la lingua ricordata dall'ultima volta; se non c'è (primo avvio) resta neutrale,
   // poi si adatta a ciò che risponde il server. Nessun logo italiano di partenza.
   let firstKind = "neutral";
-  try { const k = localStorage.getItem("mv_splash"); if (k === "en" || k === "it") firstKind = k; } catch {}
+  try { const k = localStorage.getItem("mv_splash2"); if (k === "en" || k === "it") firstKind = k; } catch {}
   const sk = boot.loading ? firstKind : boot.pick ? "neutral" : boot.lang || "it";
-  const items = [["home", I.Home, "Home"], ["search", I.Search, "Cerca"], ...(features.timeline ? [["timeline", I.Clock, "Timeline"]] : []), ...(features.doom && Date.now() <= DOOM_OPEN_UNTIL ? [["doom", I.Mask, "Doomsday"]] : []), ["profile", I.User, "Profilo"], ...(me?.isAdmin ? [["admin", I.Shield, "Admin"]] : [])];
+  const items = [["home", I.Home, "Home"], ["search", I.Search, "Cerca"], ["timeline", I.Clock, "Timeline"], ...(Date.now() <= DOOM_OPEN_UNTIL ? [["doom", I.Mask, "Doomsday"]] : []), ["profile", I.User, "Profilo"], ...(me?.isAdmin ? [["admin", I.Shield, "Admin"]] : [])];
   return (
     <>
       {splash && (

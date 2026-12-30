@@ -185,13 +185,13 @@ export function WrapView({ media, user, me, categories = [], onClose }) {
 }
 
 // ---------- Sezione Statistiche (come Timeline e Doomsday) ----------
-export function StatsPage({ media, user, me, categories = [], features = {} }) {
+export function StatsPage({ media, user, me, categories = [] }) {
   const [wrap, setWrap] = useState(false);
   return (
     <div className="page">
       <h1 className="ptitle">Le mie statistiche</h1>
-      <StatsView media={media} user={user} categories={categories} wrapOn={!!features.wrap} openWrap={() => setWrap(true)} />
-      {wrap && features.wrap && <WrapView media={media} user={user} me={me} categories={categories} onClose={() => setWrap(false)} />}
+      <StatsView media={media} user={user} categories={categories} wrapOn openWrap={() => setWrap(true)} />
+      {wrap && <WrapView media={media} user={user} me={me} categories={categories} onClose={() => setWrap(false)} />}
     </div>
   );
 }
